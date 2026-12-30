@@ -4,7 +4,11 @@ import { downloadTextFile } from "./downloadTextFile";
 import "./MainFormComponent.css";
 import { useState } from "react";
 
+// Set from .env for the desktop build. The web build leaves it unset, so no key is published.
+const BUILT_IN_API_KEY = import.meta.env.VITE_API_KEY;
+
 export default function MainFormComponent() {
+    const [apiKey, setApiKey] = useState(() => BUILT_IN_API_KEY || sessionStorage.getItem("apiKey") || "");
     const [loading, setLoading] = useState(false);
     const [generating, setGenerating] = useState(false);
     const [raData, setRaData] = useState({
@@ -138,18 +142,20 @@ export default function MainFormComponent() {
                 method: "POST",
                 headers: { 
                     "Content-Type": "application/json",
-                    "x-api-key": import.meta.env.VITE_API_KEY
+                    "x-api-key": apiKey
                 },
                 body: JSON.stringify({ raData, reData, rwData, rsData })
             });
             if (!res.ok) {
-                throw new Error(`Request Failed: ${res.status}`);
+                throw new Error(`Request Failed: ${res.status}`, { cause: res.status });
             }
             const text = await res.text();
             downloadTextFile(text, "efw2-file.txt");
         }
         catch (err) {
-            window.alert("An error occurred while generating your PDFs. Please try again later.");
+            window.alert(err.cause === 401
+                ? "The access key was not accepted."
+                : "An error occurred while generating your files. Please try again later.");
             console.log(err);
         }
         finally {
@@ -163,12 +169,12 @@ export default function MainFormComponent() {
                 method: "POST",
                 headers: { 
                     "Content-Type": "application/json",
-                    "x-api-key": import.meta.env.VITE_API_KEY
+                    "x-api-key": apiKey
                 },
                 body: JSON.stringify({ rwData, rsData, reData })
             });
             if (!res.ok) {
-                throw new Error(`Request Failed: ${res.status}`);
+                throw new Error(`Request Failed: ${res.status}`, { cause: res.status });
             }
             const blob = await res.blob();
             const url = URL.createObjectURL(blob);
@@ -179,7 +185,9 @@ export default function MainFormComponent() {
             URL.revokeObjectURL(url);
         }
         catch (err) {
-            window.alert("An error occurred while generating your PDFs. Please try again later.");
+            window.alert(err.cause === 401
+                ? "The access key was not accepted."
+                : "An error occurred while generating your files. Please try again later.");
             console.log(err);
         }
         finally {
@@ -209,6 +217,23 @@ export default function MainFormComponent() {
     return (
         <div className="main-form">
             <form onSubmit={handleSubmit}>
+                {!BUILT_IN_API_KEY && (
+                    <>
+                        <h2>Access Key</h2>
+                        <fieldset>
+                            <input
+                                type="password"
+                                aria-label="Access key"
+                                required
+                                value={apiKey}
+                                onChange={e => {
+                                    setApiKey(e.target.value);
+                                    sessionStorage.setItem("apiKey", e.target.value);
+                                }}
+                            />
+                        </fieldset>
+                    </>
+                )}
                 <h2>Upload Wage Spreadsheet</h2>
                 <fieldset>
                     <input type="file" accept=".xlsx,.xls" onChange={handleExcelUpload} />

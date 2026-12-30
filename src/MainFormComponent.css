@@ -206,7 +206,8 @@ label {
 /* Inputs */
 input[type="text"],
 input[type="email"],
-input[type="tel"] {
+input[type="tel"],
+input[type="password"] {
   width: 100%;
   padding: 10px 13px;
   border-radius: var(--radius-sm);
